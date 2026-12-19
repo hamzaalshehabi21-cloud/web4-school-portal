@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import seed from './database.json'
 
 // قاعدة البيانات JSON: تُبذر من database.json وتُحفظ التعديلات في localStorage
-const KEY = 'school-portal-db-v2'
+const KEY = 'school-portal-db-v3'
 function loadDb() {
   try { const raw = localStorage.getItem(KEY); if (raw) return JSON.parse(raw) } catch {}
   return structuredClone(seed)
@@ -36,62 +36,36 @@ export default function App() {
   const students = useMemo(() => db.users.filter(u => u.role === 'student'), [db])
   const staff = user && ['teacher', 'principal'].includes(user.role)
 
-  async function loginDemo(email, password) {
-    const u = db.users.find(x => x.email === clean(email, 120))
-    if (!u) return 'بيانات الدخول غير صحيحة.'
-    const ok = u.passwordHash
-      ? (await hashPassword(password, u.salt)) === u.passwordHash
-      : u.password === password
-    if (!ok) return 'بيانات الدخول غير صحيحة.'
-    setUser({ id: u.id, name: u.name, email: u.email, role: u.role })
-    setView(u.passwordHash ? 'dashboard' : 'set-password'); return ''
-  }
-  async function register(name, email, password) {
-    email = clean(email, 120)
-    if (db.users.some(u => u.email === email)) return 'هذا البريد مسجل مسبقاً، سجّل الدخول.'
+  // إنشاء الحساب بالإيميل وكلمة السر فقط، وتُحفظ كلمة السر مشفرة في JSON
+  async function register(email, password) {
+    email = clean(email, 120).toLowerCase()
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return 'أدخل بريداً إلكترونياً صحيحاً.'
     if (password.length < 6) return 'كلمة السر 6 أحرف على الأقل.'
+    if (db.users.some(u => u.email === email)) return 'هذا البريد مسجل مسبقاً، سجّل الدخول.'
     const salt = newSalt(); const passwordHash = await hashPassword(password, salt)
-    const u = { id: nextId(db.users), name: clean(name, 80), email, password: '', salt, passwordHash,
+    const u = { id: nextId(db.users), name: email.split('@')[0], email, salt, passwordHash,
       role: db.users.length === 0 ? 'principal' : 'student' }
-    setDb(p => ({ ...p, users: [...p.users, u] }))
-    setUser({ id: u.id, name: u.name, email: u.email, role: u.role }); setView('dashboard'); return ''
+    setDb(prev => ({ ...prev, users: [...prev.users, u] }))
+    setUser({ id: u.id, name: u.name, email: u.email, role: u.role })
+    setMsg(db.users.length === 0 ? 'أُنشئ حسابك، وأنت مدير الموقع.' : 'أُنشئ حسابك بنجاح.')
+    setView('dashboard'); return ''
   }
-  // بعد الدخول عبر Google يضع المستخدم كلمة سر خاصة به تُحفظ مشفرة في JSON
+  async function login(email, password) {
+    email = clean(email, 120).toLowerCase()
+    const u = db.users.find(x => x.email === email)
+    if (!u || !u.passwordHash || (await hashPassword(password, u.salt)) !== u.passwordHash)
+      return 'البريد الإلكتروني أو كلمة السر غير صحيحة.'
+    setUser({ id: u.id, name: u.name, email: u.email, role: u.role })
+    setMsg(''); setView('dashboard'); return ''
+  }
   async function setMyPassword(password) {
     if (!user) return 'سجّل الدخول أولاً.'
     if (password.length < 6) return 'كلمة السر 6 أحرف على الأقل.'
     const salt = newSalt(); const passwordHash = await hashPassword(password, salt)
-    setDb(p => ({ ...p, users: p.users.map(u => u.id === user.id
-      ? { ...u, salt, passwordHash, password: '' } : u) }))
+    setDb(prev => ({ ...prev, users: prev.users.map(u => u.id === user.id
+      ? { ...u, salt, passwordHash } : u) }))
     setMsg('حُفظت كلمة سرك مشفرة في قاعدة البيانات.')
     setView('dashboard'); return ''
-  }
-  // الدخول عبر Google: يُنشئ الحساب مباشرة عند أول دخول بدور طالب
-  function loginGoogle() {
-    const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID
-    if (!clientId) { setMsg('دخول Google يحتاج ضبط VITE_GOOGLE_CLIENT_ID في ملف .env، راجع README. حتى ذلك الحين استخدم الحسابات التجريبية.'); return }
-    const load = () => {
-      window.google.accounts.id.initialize({
-        client_id: clientId,
-        callback: ({ credential }) => {
-          const payload = JSON.parse(atob(credential.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')))
-          setDb(prev => {
-            let u = prev.users.find(x => x.email === payload.email)
-            if (!u) {
-              u = { id: nextId(prev.users), name: clean(payload.name, 80), email: payload.email, password: '', role: prev.users.length === 0 ? 'principal' : 'student' }
-              const next = { ...prev, users: [...prev.users, u] }
-              setTimeout(() => { setUser({ id: u.id, name: u.name, email: u.email, role: u.role }); setView('set-password') }, 0)
-              return next
-            }
-            setTimeout(() => { setUser({ id: u.id, name: u.name, email: u.email, role: u.role }); setView(u.passwordHash ? 'dashboard' : 'set-password') }, 0)
-            return prev
-          })
-        }
-      })
-      window.google.accounts.id.prompt()
-    }
-    if (window.google) load()
-    else { const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.onload = load; document.head.appendChild(s) }
   }
 
   const addGrade = f => { if (!staff) return
@@ -135,8 +109,7 @@ export default function App() {
       <main className="wrap">
         {msg && <p className="ok">{msg}</p>}
         {view === 'home' && <Home db={db} goLogin={() => setView('login')} />}
-        {view === 'login' && !user && <Login onDemo={loginDemo} onGoogle={loginGoogle} onRegister={register} />}
-        {view === 'set-password' && user && <SetPassword onSave={setMyPassword} name={user.name} />}
+        {view === 'login' && !user && <Login onRegister={register} onLogin={login} />}
         {view === 'dashboard' && user && (
           <Dashboard db={db} user={user} students={students} staff={staff}
             addGrade={addGrade} addAttendance={addAttendance} addAnnouncement={addAnnouncement}
@@ -154,7 +127,7 @@ function Home({ db, goLogin }) {
       <h1>علامات أبنائكم وحضورهم<br />بين أيديكم أولاً بأول</h1>
       <p>بوابة إلكترونية للمدرسة: الأساتذة يرفعون العلامات والحضور والغياب وينشرون الإعلانات،
       والأهل يتابعون وضع ابنهم في كل مادة ويرسلون استفساراتهم للإدارة والأساتذة.</p>
-      <button className="btn" onClick={goLogin}>المتابعة مع Google</button>
+      <button className="btn" onClick={goLogin}>إنشاء حساب / تسجيل الدخول</button>
     </section>
     <section><h2>آخر إعلانات المدرسة</h2>
       {db.announcements.length === 0 && <p className="muted">لا إعلانات بعد.</p>}
@@ -165,37 +138,41 @@ function Home({ db, goLogin }) {
   </>
 }
 
-function Login({ onDemo, onGoogle, onRegister }) {
-  const [email, setEmail] = useState(''); const [password, setPassword] = useState(''); const [err, setErr] = useState('')
-  return <>
-    <h1>تسجيل الدخول</h1>
-    <p><button className="btn google" onClick={onGoogle}>المتابعة مع Google</button></p>
-    <p className="muted">بضغطة واحدة يُنشأ حسابك مباشرة دون كلمة مرور جديدة.</p>
-    <hr /><h2>الدخول بالبريد وكلمة السر</h2>
+function Login({ onRegister, onLogin }) {
+  const [mode, setMode] = useState('register')
+  const [email, setEmail] = useState(''); const [pw, setPw] = useState('')
+  const [pw2, setPw2] = useState(''); const [err, setErr] = useState('')
+  const registering = mode === 'register'
+  return <section className="card" style={{ maxWidth: 480, margin: '40px auto' }}>
+    <h1 style={{ textAlign: 'center' }}>{registering ? 'إنشاء حساب' : 'تسجيل الدخول'}</h1>
+    <p className="muted" style={{ textAlign: 'center' }}>
+      {registering ? 'الإيميل وكلمة السر فقط، دون أي بيانات إضافية.' : 'ادخل بالإيميل وكلمة السر اللذين أنشأت بهما حسابك.'}
+    </p>
     {err && <p className="err">{err}</p>}
-    <form className="form" onSubmit={async e => { e.preventDefault(); setErr(await onDemo(email, password)) }}>
-      <label>البريد الإلكتروني<input type="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="name@school.edu" /></label>
-      <label>كلمة المرور<input type="password" required value={password} onChange={e => setPassword(e.target.value)} /></label>
-      <button className="btn">دخول</button>
+    <form className="form" onSubmit={async e => { e.preventDefault()
+      if (registering && pw !== pw2) { setErr('كلمتا السر غير متطابقتين.'); return }
+      setErr(registering ? await onRegister(email, pw) : await onLogin(email, pw)) }}>
+      <label>الإيميل
+        <input type="email" required autoComplete="email" dir="ltr" value={email}
+          onChange={e => setEmail(e.target.value)} placeholder="name@example.com" /></label>
+      <label>كلمة السر
+        <input type="password" required minLength={6}
+          autoComplete={registering ? 'new-password' : 'current-password'}
+          value={pw} onChange={e => setPw(e.target.value)} /></label>
+      {registering && <label>تأكيد كلمة السر
+        <input type="password" required minLength={6} autoComplete="new-password"
+          value={pw2} onChange={e => setPw2(e.target.value)} /></label>}
+      <button className="btn" style={{ width: '100%', padding: '13px 30px', fontSize: 17 }}>
+        {registering ? 'إنشاء الحساب' : 'تسجيل الدخول'}</button>
     </form>
-    <hr /><h2>إنشاء حساب جديد</h2>
-    <RegisterForm onRegister={onRegister} />
-  </>
-}
-
-function RegisterForm({ onRegister }) {
-  const [name, setName] = useState(''); const [email, setEmail] = useState('')
-  const [pw, setPw] = useState(''); const [err, setErr] = useState('')
-  return <>
-    {err && <p className="err">{err}</p>}
-    <form className="form" onSubmit={async e => { e.preventDefault(); setErr(await onRegister(name, email, pw)) }}>
-      <label>الاسم الكامل<input required value={name} onChange={e => setName(e.target.value)} /></label>
-      <label>البريد الإلكتروني<input type="email" required value={email} onChange={e => setEmail(e.target.value)} /></label>
-      <label>كلمة السر<input type="password" required minLength={6} value={pw} onChange={e => setPw(e.target.value)} /></label>
-      <button className="btn">إنشاء الحساب</button>
-    </form>
-    <p className="muted">أول حساب يُنشأ في الموقع يكون حساب المدير، وبعده تُنشأ الحسابات بدور طالب ويرقّيها المدير من لوحته.</p>
-  </>
+    <p style={{ textAlign: 'center' }}>
+      {registering ? 'عندك حساب؟ ' : 'ما عندك حساب؟ '}
+      <a href="#" onClick={e => { e.preventDefault(); setErr(''); setMode(registering ? 'login' : 'register') }}>
+        {registering ? 'سجّل الدخول' : 'أنشئ حساباً'}</a>
+    </p>
+    {registering && <p className="muted" style={{ textAlign: 'center' }}>
+      أول حساب يُنشأ يكون حساب المدير، وبعده تُنشأ الحسابات بدور طالب ويرقّيها المدير.</p>}
+  </section>
 }
 
 function Form({ fields, onSubmit, button }) {
@@ -277,12 +254,9 @@ function Dashboard({ db, user, students, staff, addGrade, addAttendance, addAnno
   </>
 }
 
-function SetPassword({ onSave, name, compact }) {
+function SetPassword({ onSave, compact }) {
   const [pw, setPw] = useState(''); const [pw2, setPw2] = useState(''); const [err, setErr] = useState('')
   return <div className={compact ? '' : 'card'}>
-    {!compact && <><h1>أهلاً {name}</h1>
-    <p>دخلت عبر Google بنجاح. ضع كلمة سر خاصة بك حتى تدخل بها أيضاً متى شئت،
-    وستُحفظ مشفرة في قاعدة بيانات JSON.</p></>}
     {err && <p className="err">{err}</p>}
     <form className="form" onSubmit={async e => { e.preventDefault()
       if (pw !== pw2) { setErr('كلمتا السر غير متطابقتين.'); return }

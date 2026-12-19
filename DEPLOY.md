@@ -1,13 +1,14 @@
 # النشر على استضافة مجانية
 
-المشروع React، فيُستضاف مجاناً على Vercel أو Netlify ويصبح له رابط حي
-يفتح عند أي شخص يصله الرابط، دون أي إعداد خادم.
+المشروع React ومنشور مجاناً على GitHub Pages من فرع `gh-pages`
+(النسخة المبنية)، رابطه الحي:
+https://hamzaalshehabi21-cloud.github.io/web4-school-portal/
 
 ## Vercel (الأساسي)
 1. أنشئ حساباً على vercel.com وسجّل الدخول بحساب GitHub.
 2. اضغط Add New ثم Project واختر مستودع `web4-school-portal`.
 3. يتعرف Vercel على Vite تلقائياً: أمر البناء `npm run build` والمجلد `dist`.
-4. أضف متغير البيئة `VITE_GOOGLE_CLIENT_ID` إن وجد، ثم اضغط Deploy.
+4. لا متغيرات بيئة مطلوبة، اضغط Deploy.
 5. بعد دقيقة يظهر رابط الموقع الحي، أرسله لمن تريد فيفتح عنده مباشرة.
 6. كل Push جديد إلى GitHub يعيد النشر تلقائياً.
 
