@@ -97,7 +97,7 @@ export default function App() {
   return (
     <>
       <header className="top">
-        <a className="logo" href="#" onClick={e => { e.preventDefault(); setView('home') }}>بوابة المدرسة</a>
+        <a className="logo" href="#" onClick={e => { e.preventDefault(); setView('home') }}>مدرسة عمر المختار</a>
         <nav>
           <a href="#" onClick={e => { e.preventDefault(); setView('home') }}>الرئيسية</a>
           <a href="#" onClick={e => { e.preventDefault(); setView(user ? 'dashboard' : 'login') }}>لوحتي</a>
@@ -116,7 +116,7 @@ export default function App() {
             addMessage={addMessage} replyMessage={replyMessage} setRole={setRole} setMyPassword={setMyPassword} />
         )}
       </main>
-      <footer>بوابة المدرسة — مشروع مادة ويب 4 — إعداد الطالب حمزة الشهابي — إشراف م. عبد الله الحاج عمر</footer>
+      <footer>مدرسة عمر المختار — مشروع مادة ويب 4 — إعداد الطالب حمزة الشهابي — إشراف م. عبد الله الحاج عمر</footer>
     </>
   )
 }
@@ -125,11 +125,11 @@ function Home({ db, goLogin }) {
   return <>
     <section className="hero">
       <h1>علامات أبنائكم وحضورهم<br />بين أيديكم أولاً بأول</h1>
-      <p>بوابة إلكترونية للمدرسة: الأساتذة يرفعون العلامات والحضور والغياب وينشرون الإعلانات،
+      <p>بوابة إلكترونية لمدرسة عمر المختار: الأساتذة يرفعون العلامات والحضور والغياب وينشرون الإعلانات،
       والأهل يتابعون وضع ابنهم في كل مادة ويرسلون استفساراتهم للإدارة والأساتذة.</p>
       <button className="btn" onClick={goLogin}>إنشاء حساب / تسجيل الدخول</button>
     </section>
-    <section><h2>آخر إعلانات المدرسة</h2>
+    <section><h2>آخر إعلانات مدرسة عمر المختار</h2>
       {db.announcements.length === 0 && <p className="muted">لا إعلانات بعد.</p>}
       {[...db.announcements].reverse().slice(0, 5).map(a => (
         <article className="card" key={a.id}><h3>{a.title}</h3><p>{a.body}</p>
