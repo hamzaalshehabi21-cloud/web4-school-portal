@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import seed from './database.json'
 
 // قاعدة البيانات JSON: تُبذر من database.json وتُحفظ التعديلات في localStorage
-const KEY = 'school-portal-db-v1'
+const KEY = 'school-portal-db-v2'
 function loadDb() {
   try { const raw = localStorage.getItem(KEY); if (raw) return JSON.parse(raw) } catch {}
   return structuredClone(seed)
@@ -12,6 +12,13 @@ const roleAr = { principal: 'المدير', teacher: 'أستاذ', student: 'ط�
 const clean = (s, max = 300) => String(s ?? '').trim().slice(0, max)
 const nextId = rows => rows.length ? Math.max(...rows.map(r => r.id)) + 1 : 1
 const today = () => new Date().toISOString().slice(0, 10)
+// تشفير كلمة السر قبل حفظها في قاعدة JSON: ملح عشوائي + SHA-256
+async function hashPassword(password, salt) {
+  const data = new TextEncoder().encode(salt + ':' + password)
+  const buf = await crypto.subtle.digest('SHA-256', data)
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('')
+}
+const newSalt = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('')
 
 export default function App() {
   const [db, setDb] = useState(loadDb)
@@ -29,10 +36,35 @@ export default function App() {
   const students = useMemo(() => db.users.filter(u => u.role === 'student'), [db])
   const staff = user && ['teacher', 'principal'].includes(user.role)
 
-  function loginDemo(email, password) {
-    const u = db.users.find(x => x.email === clean(email, 120) && x.password === password)
+  async function loginDemo(email, password) {
+    const u = db.users.find(x => x.email === clean(email, 120))
     if (!u) return 'بيانات الدخول غير صحيحة.'
+    const ok = u.passwordHash
+      ? (await hashPassword(password, u.salt)) === u.passwordHash
+      : u.password === password
+    if (!ok) return 'بيانات الدخول غير صحيحة.'
+    setUser({ id: u.id, name: u.name, email: u.email, role: u.role })
+    setView(u.passwordHash ? 'dashboard' : 'set-password'); return ''
+  }
+  async function register(name, email, password) {
+    email = clean(email, 120)
+    if (db.users.some(u => u.email === email)) return 'هذا البريد مسجل مسبقاً، سجّل الدخول.'
+    if (password.length < 6) return 'كلمة السر 6 أحرف على الأقل.'
+    const salt = newSalt(); const passwordHash = await hashPassword(password, salt)
+    const u = { id: nextId(db.users), name: clean(name, 80), email, password: '', salt, passwordHash,
+      role: db.users.length === 0 ? 'principal' : 'student' }
+    setDb(p => ({ ...p, users: [...p.users, u] }))
     setUser({ id: u.id, name: u.name, email: u.email, role: u.role }); setView('dashboard'); return ''
+  }
+  // بعد الدخول عبر Google يضع المستخدم كلمة سر خاصة به تُحفظ مشفرة في JSON
+  async function setMyPassword(password) {
+    if (!user) return 'سجّل الدخول أولاً.'
+    if (password.length < 6) return 'كلمة السر 6 أحرف على الأقل.'
+    const salt = newSalt(); const passwordHash = await hashPassword(password, salt)
+    setDb(p => ({ ...p, users: p.users.map(u => u.id === user.id
+      ? { ...u, salt, passwordHash, password: '' } : u) }))
+    setMsg('حُفظت كلمة سرك مشفرة في قاعدة البيانات.')
+    setView('dashboard'); return ''
   }
   // الدخول عبر Google: يُنشئ الحساب مباشرة عند أول دخول بدور طالب
   function loginGoogle() {
@@ -46,12 +78,12 @@ export default function App() {
           setDb(prev => {
             let u = prev.users.find(x => x.email === payload.email)
             if (!u) {
-              u = { id: nextId(prev.users), name: clean(payload.name, 80), email: payload.email, password: '', role: 'student' }
+              u = { id: nextId(prev.users), name: clean(payload.name, 80), email: payload.email, password: '', role: prev.users.length === 0 ? 'principal' : 'student' }
               const next = { ...prev, users: [...prev.users, u] }
-              setTimeout(() => { setUser({ id: u.id, name: u.name, email: u.email, role: u.role }); setView('dashboard') }, 0)
+              setTimeout(() => { setUser({ id: u.id, name: u.name, email: u.email, role: u.role }); setView('set-password') }, 0)
               return next
             }
-            setTimeout(() => { setUser({ id: u.id, name: u.name, email: u.email, role: u.role }); setView('dashboard') }, 0)
+            setTimeout(() => { setUser({ id: u.id, name: u.name, email: u.email, role: u.role }); setView(u.passwordHash ? 'dashboard' : 'set-password') }, 0)
             return prev
           })
         }
@@ -103,11 +135,12 @@ export default function App() {
       <main className="wrap">
         {msg && <p className="ok">{msg}</p>}
         {view === 'home' && <Home db={db} goLogin={() => setView('login')} />}
-        {view === 'login' && !user && <Login onDemo={loginDemo} onGoogle={loginGoogle} />}
+        {view === 'login' && !user && <Login onDemo={loginDemo} onGoogle={loginGoogle} onRegister={register} />}
+        {view === 'set-password' && user && <SetPassword onSave={setMyPassword} name={user.name} />}
         {view === 'dashboard' && user && (
           <Dashboard db={db} user={user} students={students} staff={staff}
             addGrade={addGrade} addAttendance={addAttendance} addAnnouncement={addAnnouncement}
-            addMessage={addMessage} replyMessage={replyMessage} setRole={setRole} />
+            addMessage={addMessage} replyMessage={replyMessage} setRole={setRole} setMyPassword={setMyPassword} />
         )}
       </main>
       <footer>بوابة المدرسة — مشروع مادة ويب 4 — إعداد الطالب حمزة الشهابي — إشراف م. عبد الله الحاج عمر</footer>
@@ -124,6 +157,7 @@ function Home({ db, goLogin }) {
       <button className="btn" onClick={goLogin}>المتابعة مع Google</button>
     </section>
     <section><h2>آخر إعلانات المدرسة</h2>
+      {db.announcements.length === 0 && <p className="muted">لا إعلانات بعد.</p>}
       {[...db.announcements].reverse().slice(0, 5).map(a => (
         <article className="card" key={a.id}><h3>{a.title}</h3><p>{a.body}</p>
         <small>{a.author} — {a.date}</small></article>))}
@@ -131,20 +165,36 @@ function Home({ db, goLogin }) {
   </>
 }
 
-function Login({ onDemo, onGoogle }) {
+function Login({ onDemo, onGoogle, onRegister }) {
   const [email, setEmail] = useState(''); const [password, setPassword] = useState(''); const [err, setErr] = useState('')
   return <>
     <h1>تسجيل الدخول</h1>
     <p><button className="btn google" onClick={onGoogle}>المتابعة مع Google</button></p>
     <p className="muted">بضغطة واحدة يُنشأ حسابك مباشرة دون كلمة مرور جديدة.</p>
-    <hr /><h2>حسابات تجريبية للعرض</h2>
+    <hr /><h2>الدخول بالبريد وكلمة السر</h2>
     {err && <p className="err">{err}</p>}
-    <form className="form" onSubmit={e => { e.preventDefault(); setErr(onDemo(email, password)) }}>
-      <label>البريد الإلكتروني<input type="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="principal@demo.school" /></label>
+    <form className="form" onSubmit={async e => { e.preventDefault(); setErr(await onDemo(email, password)) }}>
+      <label>البريد الإلكتروني<input type="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="name@school.edu" /></label>
       <label>كلمة المرور<input type="password" required value={password} onChange={e => setPassword(e.target.value)} /></label>
       <button className="btn">دخول</button>
     </form>
-    <p className="muted">للتجربة: principal@demo.school أو teacher@demo.school أو student@demo.school — كلمة المرور demo123</p>
+    <hr /><h2>إنشاء حساب جديد</h2>
+    <RegisterForm onRegister={onRegister} />
+  </>
+}
+
+function RegisterForm({ onRegister }) {
+  const [name, setName] = useState(''); const [email, setEmail] = useState('')
+  const [pw, setPw] = useState(''); const [err, setErr] = useState('')
+  return <>
+    {err && <p className="err">{err}</p>}
+    <form className="form" onSubmit={async e => { e.preventDefault(); setErr(await onRegister(name, email, pw)) }}>
+      <label>الاسم الكامل<input required value={name} onChange={e => setName(e.target.value)} /></label>
+      <label>البريد الإلكتروني<input type="email" required value={email} onChange={e => setEmail(e.target.value)} /></label>
+      <label>كلمة السر<input type="password" required minLength={6} value={pw} onChange={e => setPw(e.target.value)} /></label>
+      <button className="btn">إنشاء الحساب</button>
+    </form>
+    <p className="muted">أول حساب يُنشأ في الموقع يكون حساب المدير، وبعده تُنشأ الحسابات بدور طالب ويرقّيها المدير من لوحته.</p>
   </>
 }
 
@@ -167,7 +217,7 @@ function Form({ fields, onSubmit, button }) {
   </form>
 }
 
-function Dashboard({ db, user, students, staff, addGrade, addAttendance, addAnnouncement, addMessage, replyMessage, setRole }) {
+function Dashboard({ db, user, students, staff, addGrade, addAttendance, addAnnouncement, addMessage, replyMessage, setRole, setMyPassword }) {
   const studentOptions = students.map(s => ({ value: s.id, label: `${s.name} (${s.email})` }))
   const names = Object.fromEntries(db.users.map(u => [u.id, u.name]))
   return <>
@@ -220,5 +270,26 @@ function Dashboard({ db, user, students, staff, addGrade, addAttendance, addAnno
           <option value="student">طالب</option><option value="teacher">أستاذ</option><option value="principal">مدير</option>
         </select></td></tr>))}</tbody></table>
     </>}
+
+    <h2>كلمة السر</h2>
+    <p className="muted">غيّر كلمة سرك متى شئت، وتُحفظ مشفرة في قاعدة بيانات JSON.</p>
+    <SetPassword onSave={setMyPassword} compact />
   </>
+}
+
+function SetPassword({ onSave, name, compact }) {
+  const [pw, setPw] = useState(''); const [pw2, setPw2] = useState(''); const [err, setErr] = useState('')
+  return <div className={compact ? '' : 'card'}>
+    {!compact && <><h1>أهلاً {name}</h1>
+    <p>دخلت عبر Google بنجاح. ضع كلمة سر خاصة بك حتى تدخل بها أيضاً متى شئت،
+    وستُحفظ مشفرة في قاعدة بيانات JSON.</p></>}
+    {err && <p className="err">{err}</p>}
+    <form className="form" onSubmit={async e => { e.preventDefault()
+      if (pw !== pw2) { setErr('كلمتا السر غير متطابقتين.'); return }
+      setErr(await onSave(pw)) }}>
+      <label>كلمة السر الجديدة<input type="password" required minLength={6} value={pw} onChange={e => setPw(e.target.value)} /></label>
+      <label>تأكيد كلمة السر<input type="password" required minLength={6} value={pw2} onChange={e => setPw2(e.target.value)} /></label>
+      <button className="btn">حفظ كلمة السر</button>
+    </form>
+  </div>
 }

@@ -1,72 +1,7 @@
 {
-  "users": [
-    {
-      "id": 1,
-      "name": "المدير",
-      "email": "principal@demo.school",
-      "password": "demo123",
-      "role": "principal"
-    },
-    {
-      "id": 2,
-      "name": "الأستاذ أحمد",
-      "email": "teacher@demo.school",
-      "password": "demo123",
-      "role": "teacher"
-    },
-    {
-      "id": 3,
-      "name": "الطالب سامر",
-      "email": "student@demo.school",
-      "password": "demo123",
-      "role": "student"
-    }
-  ],
-  "grades": [
-    {
-      "id": 1,
-      "studentId": 3,
-      "subject": "الرياضيات",
-      "score": 92,
-      "maxScore": 100,
-      "note": "ممتاز في الجبر",
-      "date": "2026-12-19"
-    },
-    {
-      "id": 2,
-      "studentId": 3,
-      "subject": "الفيزياء",
-      "score": 85,
-      "maxScore": 100,
-      "note": "يحتاج تدريباً على المسائل",
-      "date": "2026-12-19"
-    },
-    {
-      "id": 3,
-      "studentId": 3,
-      "subject": "اللغة العربية",
-      "score": 95,
-      "maxScore": 100,
-      "note": "",
-      "date": "2026-12-19"
-    }
-  ],
-  "attendance": [
-    {
-      "id": 1,
-      "studentId": 3,
-      "date": "2026-12-19",
-      "status": "حاضر"
-    }
-  ],
-  "announcements": [
-    {
-      "id": 1,
-      "author": "المدير",
-      "title": "أهلاً بكم في بوابة المدرسة",
-      "body": "من هنا تتابعون علامات أبنائكم وحضورهم وإعلانات المدرسة أولاً بأول.",
-      "date": "2026-12-19"
-    }
-  ],
+  "users": [],
+  "grades": [],
+  "attendance": [],
+  "announcements": [],
   "messages": []
 }

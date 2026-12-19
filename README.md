@@ -38,8 +38,10 @@ npm install
 npm run dev
 ```
 ثم افتح الرابط الذي يظهر (عادة http://localhost:5173).
-حسابات العرض: `principal@demo.school` / `teacher@demo.school` / `student@demo.school`
-وكلمة المرور `demo123`.
+الموقع رسمي دون بيانات تجريبية: أول حساب يُنشأ (عبر Google أو البريد)
+يكون حساب المدير، وبعده تُنشأ الحسابات بدور طالب ويرقّيها المدير.
+من يدخل عبر Google يضع كلمة سر خاصة به تُحفظ مشفرة (ملح + SHA-256)
+في قاعدة بيانات JSON.
 
 ## تفعيل الدخول عبر Google
 1. أنشئ مشروعاً في Google Cloud Console وبيانات اعتماد OAuth من نوع Web application.
