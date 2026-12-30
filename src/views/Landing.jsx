@@ -30,7 +30,6 @@ export function Landing({ db, exploreAs, goAuth }) {
           <div className="row-actions">
             <button className="btn primary" onClick={goAuth}>تسجيل الدخول / إنشاء حساب</button>
           </div>
-          <p className="small muted">حسابات تجريبية جاهزة أيضاً: principal@omar.school وكلمة السر 123456 (وبالمثل teacher1 وstudent1 وparent1).</p>
         </div>
       </section>
       <h2 className="page-title">كل ما تديره المدرسة… في مكان واحد</h2>
@@ -88,12 +87,12 @@ export function Auth({ onLogin, onRegister, exploreAs, resetDemo, startEmpty }) 
                   <option value="parent">ولي أمر</option>
                 </select></label>
               <label className="field"><span>كود المدرسة</span>
-                <input value={f.code} onChange={e => set('code', e.target.value)} placeholder="مثال: OMAR2026" dir="ltr" /></label>
+                <input value={f.code} onChange={e => set('code', e.target.value)} placeholder="اطلبه من إدارة المدرسة" dir="ltr" /></label>
             </>
           )}
           <label className="field"><span>البريد الإلكتروني</span>
             <input type="email" value={f.email} onChange={e => set('email', e.target.value)} required dir="ltr"
-              placeholder="principal@omar.school" /></label>
+              placeholder="name@school.edu" /></label>
           <label className="field"><span>كلمة السر</span>
             <input type="password" value={f.password} onChange={e => set('password', e.target.value)} required dir="ltr" /></label>
           {tab === 'register' && (
@@ -103,10 +102,7 @@ export function Auth({ onLogin, onRegister, exploreAs, resetDemo, startEmpty }) 
           {err && <p className="alert-err">{err}</p>}
           <button className="btn primary" type="submit">{tab === 'login' ? 'دخول' : 'إنشاء الحساب وطلب الانضمام'}</button>
         </form>
-        <p className="small muted">
-          للتجربة: principal@omar.school / teacher1@omar.school / student1@omar.school / parent1@omar.school — كلمة السر 123456.
-          كلمات السر تُحفظ مملّحة ومجزّأة SHA-256، لا كنص عادي.
-        </p>
+        <p className="small muted">كلمات السر تُحفظ مملّحة ومجزّأة SHA-256، لا كنص عادي.</p>
         <h3>👀 أو استكشف دون حساب</h3>
         <div className="role-grid">
           <button onClick={() => exploreAs('principal')}>🧑‍💼 كمدير</button>
