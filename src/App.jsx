@@ -104,9 +104,23 @@ export default function App() {
   }
   async function login(f) {
     const email = clean(f.email, 120).toLowerCase()
+    // قفل مؤقت ضد تخمين كلمات السر (محور المختبر): 5 محاولات فاشلة = قفل 5 دقائق
+    const lockKey = 'school-login-lock-v4'
+    let locks = {}
+    try { locks = JSON.parse(localStorage.getItem(lockKey)) || {} } catch { locks = {} }
+    const lock = locks[email] || { count: 0, until: 0 }
+    if (lock.until > Date.now())
+      return `محاولات دخول فاشلة كثيرة. حاول بعد ${Math.ceil((lock.until - Date.now()) / 60000)} دقيقة.`
     const u = db.users.find(x => x.email === email)
-    if (!u || !u.passwordHash || (await hashPassword(f.password || '', u.salt)) !== u.passwordHash)
+    if (!u || !u.passwordHash || (await hashPassword(f.password || '', u.salt)) !== u.passwordHash) {
+      lock.count += 1
+      if (lock.count >= 5) { lock.until = Date.now() + 5 * 60000; lock.count = 0 }
+      locks[email] = lock
+      try { localStorage.setItem(lockKey, JSON.stringify(locks)) } catch { /* تجاهل */ }
       return 'البريد الإلكتروني أو كلمة السر غير صحيحة.'
+    }
+    delete locks[email]
+    try { localStorage.setItem(lockKey, JSON.stringify(locks)) } catch { /* تجاهل */ }
     if (u.status === 'pending') return 'حسابك بانتظار موافقة إدارة المدرسة على طلب الانضمام.'
     setUser(u); notify(`أهلاً بك، ${u.name}.`); go('dashboard')
     return ''
