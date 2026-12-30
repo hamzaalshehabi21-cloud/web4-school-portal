@@ -86,7 +86,7 @@ export default function App() {
     const hasPrincipal = db.users.some(u => u.role === 'principal' && u.status === 'active')
     const role = hasPrincipal ? (['teacher', 'student', 'parent'].includes(f.role) ? f.role : 'student') : 'principal'
     if (hasPrincipal && clean(f.code, 20).toUpperCase() !== db.school.code.toUpperCase())
-      return `كود المدرسة غير صحيح. اطلبه من الإدارة (للتجربة: ${SCHOOL_CODE}).`
+      return 'كود المدرسة غير صحيح. اطلبه من إدارة المدرسة.'
     const salt = newSalt()
     const passwordHash = await hashPassword(f.password, salt)
     const u = {
